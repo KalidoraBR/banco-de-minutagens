@@ -62,9 +62,19 @@ data class VersaoHistoricoItem(
 
 val historicoVersoesApp = listOf(
     VersaoHistoricoItem(
+        versao = "1.20",
+        data = "19/12/2026",
+        isAtual = true,
+        alteracoes = listOf(
+            "Recebe as minutagens marcadas no player do Legacy (TV), pela caixa de entrada da planilha.",
+            "As minutagens recebidas ficam dentro de cada série: selo de cronômetro na lista da Início e cartão no rodapé da página da série.",
+            "Tocar numa minutagem recebida abre \"está certo?\" com Confirmar, Editar e Descartar.",
+            "Confirmar salva no episódio, manda para a planilha e para o IntroDB (se estiver ligado)."
+        )
+    ),
+    VersaoHistoricoItem(
         versao = "1.19",
         data = "21/11/2026",
-        isAtual = true,
         alteracoes = listOf(
             "No episódio, o botão principal fica apagado enquanto falta seção e mostra quantas faltam (\"Marque as 3 seções\", \"Falta 1 seção\").",
             "Episódio vazio ganhou o botão \"Copiar tudo do E__\", que preenche as 3 seções com os dados do episódio anterior, e uma dica curta de como marcar.",
