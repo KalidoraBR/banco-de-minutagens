@@ -54,6 +54,29 @@ class MinutagemRecebidaTest {
     }
 
     @Test
+    fun naoPossuiDoPlayerViraNaoPossuiNoEpisodio() {
+        // Abertura "Não possui" (an=1) e encerramento com tempos: os dois são gravados.
+        val r = recebida(ab = TrechoRecebido(naoPossui = true), en = TrechoRecebido(1290, 1380))
+        val secoes = MinutagensRecebidas.secoes(r, serie("01:30"))
+        assertTrue(secoes.first { it.tipo == TipoMinutagem.ABERTURA }.let { it.naoPossui && it.completa })
+        val (novas, _) = MinutagensRecebidas.aplicar(listOf(serie()), r, agora = 1L)!!
+        val m = novas[0].temporadas[0].episodios[1].minutagens
+        val ab = m.first { it.tipo == TipoMinutagem.ABERTURA }
+        assertEquals(EstadoMinutagem.NAO_POSSUI, ab.estado)
+        assertTrue(ab.hasNot && ab.isFilled)
+        assertEquals("", ab.tempoInicio)
+        assertEquals(EstadoMinutagem.PREENCHIDO, m.first { it.tipo == TipoMinutagem.ENCERRAMENTO }.estado)
+        assertEquals(EstadoMinutagem.PENDENTE, m.first { it.tipo == TipoMinutagem.RECAP }.estado)
+    }
+
+    @Test
+    fun soNaoPossuiJaBastaParaSalvar() {
+        val r = recebida(ab = TrechoRecebido(naoPossui = true))
+        val (novas, _) = MinutagensRecebidas.aplicar(listOf(serie()), r, agora = 1L)!!
+        assertEquals(EstadoMinutagem.NAO_POSSUI, novas[0].temporadas[0].episodios[1].minutagens.first { it.tipo == TipoMinutagem.ABERTURA }.estado)
+    }
+
+    @Test
     fun minutagemFixaCalculaOFim() {
         val secoes = MinutagensRecebidas.secoes(recebida(ab = TrechoRecebido(61, null)), serie("01:30"))
         assertEquals(1, secoes.size)

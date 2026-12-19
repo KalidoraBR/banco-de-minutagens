@@ -1086,6 +1086,9 @@ function normalizar_(texto) {
  * ============================================================================
  * O botão do cronômetro no player do Legacy manda abertura, recap e
  * encerramento de um episódio (em segundos) com action=receber_do_player.
+ * an=1, rn=1 e en=1 dizem que o episódio NÃO POSSUI abertura, recap ou
+ * encerramento (botão "Não possui" do player); aí os tempos daquela seção
+ * são ignorados.
  * Nada vai para as abas aqui: o pedido fica guardado nas propriedades do
  * script até o app do celular mostrar "Chegaram estas minutagens, está certo?".
  * No OK, o app grava no episódio e sincroniza a planilha como sempre (e envia
@@ -1118,6 +1121,17 @@ function segundosParametro_(valor) {
   return isFinite(n) && n >= 0 && n < 6 * 3600 ? n : null;
 }
 
+function marcadoParametro_(valor) {
+  var v = String(valor === undefined || valor === null ? "" : valor).trim().toLowerCase();
+  return v === "1" || v === "true" || v === "sim";
+}
+
+/** Uma seção recebida: tempos em segundos ou, com o "não possui", sem tempos. */
+function trechoParametro_(inicio, fim, naoPossui) {
+  if (marcadoParametro_(naoPossui)) return { inicio: null, fim: null, naoPossui: true };
+  return { inicio: segundosParametro_(inicio), fim: segundosParametro_(fim) };
+}
+
 function inteiroParametro_(valor) {
   var n = parseInt(valor, 10);
   return isFinite(n) ? n : 0;
@@ -1138,9 +1152,9 @@ function receberDoPlayer_(p) {
     serie: String(p.serie || "").slice(0, 160),
     temporada: temporada,
     episodio: episodio,
-    abertura: { inicio: segundosParametro_(p.ai), fim: segundosParametro_(p.af) },
-    recap: { inicio: segundosParametro_(p.ri), fim: segundosParametro_(p.rf) },
-    encerramento: { inicio: segundosParametro_(p.ei), fim: segundosParametro_(p.ef) },
+    abertura: trechoParametro_(p.ai, p.af, p.an),
+    recap: trechoParametro_(p.ri, p.rf, p.rn),
+    encerramento: trechoParametro_(p.ei, p.ef, p.en),
     duracao: segundosParametro_(p.dur),
     origem: String(p.origem || "Player").slice(0, 32),
     recebidoEm: new Date().toISOString()

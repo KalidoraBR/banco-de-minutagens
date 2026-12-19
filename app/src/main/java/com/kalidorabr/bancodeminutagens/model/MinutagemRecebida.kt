@@ -4,8 +4,13 @@ package com.kalidorabr.bancodeminutagens.model
  * Minutagens marcadas no player do Legacy (TV) que chegaram pela planilha e
  * esperam o OK no app. Os tempos vêm em segundos; null = não marcado.
  */
-data class TrechoRecebido(val inicio: Int? = null, val fim: Int? = null) {
-    val vazio: Boolean get() = inicio == null && fim == null
+data class TrechoRecebido(
+    val inicio: Int? = null,
+    val fim: Int? = null,
+    /** O player marcou que o episódio não tem esta seção (botão "Não possui"). */
+    val naoPossui: Boolean = false
+) {
+    val vazio: Boolean get() = !naoPossui && inicio == null && fim == null
 }
 
 data class MinutagemRecebida(
@@ -38,7 +43,9 @@ data class SecaoRecebida(
     /** O fim (ou o início) foi calculado pela minutagem fixa da série ou pelo fim do episódio. */
     val calculado: Boolean,
     /** false = só um dos tempos chegou e não deu para calcular o outro: não é salva. */
-    val completa: Boolean
+    val completa: Boolean,
+    /** O episódio não tem esta seção: é gravada como "Não possui". */
+    val naoPossui: Boolean = false
 )
 
 data class DestinoRecebido(val serie: SerieItem, val temporada: TemporadaItem, val episodio: EpisodioItem)
@@ -83,6 +90,7 @@ object MinutagensRecebidas {
         TipoMinutagem.values().mapNotNull { tipo ->
             val t = r.trecho(tipo)
             if (t.vazio) return@mapNotNull null
+            if (t.naoPossui) return@mapNotNull SecaoRecebida(tipo, "", "", calculado = false, completa = true, naoPossui = true)
             val fixa = duracaoFixa(serie, tipo)
             var ini = t.inicio
             var fim = t.fim
@@ -140,7 +148,14 @@ object MinutagensRecebidas {
         TipoMinutagem.values().map { tipo ->
             val nova = novas.firstOrNull { it.tipo == tipo }
             val atual = atuais.firstOrNull { it.tipo == tipo } ?: MinutagemSecao(tipo = tipo)
-            if (nova == null) atual
-            else MinutagemSecao(tipo = tipo, estado = EstadoMinutagem.PREENCHIDO, tempoInicio = nova.inicio, tempoFim = nova.fim)
+            when {
+                nova == null -> atual
+                // igual ao "Não possui" marcado no episódio
+                nova.naoPossui -> MinutagemSecao(
+                    tipo = tipo, estado = EstadoMinutagem.NAO_POSSUI, tempoInicio = "", tempoFim = "",
+                    isFilled = true, hasNot = true, confirmadaIndividualmente = true
+                )
+                else -> MinutagemSecao(tipo = tipo, estado = EstadoMinutagem.PREENCHIDO, tempoInicio = nova.inicio, tempoFim = nova.fim)
+            }
         }
 }

@@ -65,6 +65,7 @@ object PlayerPendentes {
 
     private fun trecho(json: JSONObject, nome: String): TrechoRecebido {
         val o = json.optJSONObject(nome)
+        if (o?.optBoolean("naoPossui", false) == true) return TrechoRecebido(naoPossui = true)
         return TrechoRecebido(segundos(o, "inicio"), segundos(o, "fim"))
     }
 

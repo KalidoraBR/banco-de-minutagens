@@ -237,6 +237,7 @@ private fun LinhaSecaoRecebida(tipo: TipoMinutagem, secao: SecaoRecebida?) {
         Text(nome, color = TemaATokens.TextWhite, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
         val texto = when {
             secao == null -> "Não marcado"
+            secao.naoPossui -> "Não possui"
             else -> "${secao.inicio.ifBlank { "?" }} – ${secao.fim.ifBlank { "?" }}"
         }
         Column(horizontalAlignment = Alignment.End) {
