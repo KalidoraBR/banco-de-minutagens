@@ -341,6 +341,11 @@ fun CarrosselSeriesTemaC(
                         Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Color.White.copy(alpha = 0.2f))) {
                             Box(Modifier.fillMaxWidth(serie.progressoFloat.coerceIn(0f, 1f)).fillMaxHeight().background(if (serie.isFinalizada && !serie.isIncompleta) TemaATokens.SemanticSuccess else accent))
                         }
+                        // minutagens do Legacy (TV) esperando conferência nesta série
+                        com.kalidorabr.bancodeminutagens.ui.temas.SeloPendentesLegacy(
+                            com.kalidorabr.bancodeminutagens.ui.temas.LocalPendentesLegacy.current[serie.id] ?: 0,
+                            Modifier.align(Alignment.TopEnd).padding(6.dp)
+                        )
                     }
                     Text(
                         serie.titulo, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,

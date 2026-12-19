@@ -1,6 +1,9 @@
 package com.kalidorabr.bancodeminutagens.ui.temas
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.shadow
+import com.kalidorabr.bancodeminutagens.ui.temaa.vidroTemaA
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -72,18 +75,33 @@ private fun resumoTipos(r: MinutagemRecebida): String =
  * episódio. Tocar abre o "está certo?" daquele episódio.
  */
 @Composable
-fun CartaoPendentesLegacy(pendentes: List<MinutagemRecebida>, onAbrir: (MinutagemRecebida) -> Unit, modifier: Modifier = Modifier) {
+fun CartaoPendentesLegacy(
+    pendentes: List<MinutagemRecebida>,
+    onAbrir: (MinutagemRecebida) -> Unit,
+    modifier: Modifier = Modifier,
+    /** A página tem o botão (ou a barra) Continuar no rodapé: o cartão fica logo acima dele. */
+    acimaDoBotao: Boolean = false
+) {
     if (pendentes.isEmpty()) return
+    // Com um pop-up de baixo aberto (status, identificadores...), o cartão sai da frente
+    if (com.kalidorabr.bancodeminutagens.ui.temaa.components.SheetsAbertos.quantos > 0) return
     val ordenadas = pendentes.sortedWith(compareBy({ it.temporada }, { it.episodio }))
     val visiveis = ordenadas.take(4)
+    val forma = RoundedCornerShape(22.dp)
+    val grafite = com.kalidorabr.bancodeminutagens.ui.temaa.TemaVisual.modo == 0
     Column(
         modifier
             .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 16.dp)
+            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = if (acimaDoBotao) 92.dp else 16.dp)
             .widthIn(max = 480.dp)
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
+            .shadow(14.dp, forma)
+            .clip(forma)
             .background(TemaATokens.SuperficieSolida)
+            .then(
+                if (grafite) Modifier.vidroTemaA(forma)
+                else Modifier.border(1.dp, TemaATokens.DarkBorder, forma)
+            )
             .padding(vertical = 8.dp)
     ) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -146,6 +164,7 @@ fun DialogoMinutagemRecebida(
                     .widthIn(max = 400.dp)
                     .clip(RoundedCornerShape(28.dp))
                     .background(TemaATokens.SuperficieSolida)
+                    .vidroTemaA(RoundedCornerShape(28.dp))
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {})
                     .padding(22.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -206,11 +225,12 @@ fun DialogoMinutagemRecebida(
 
 @Composable
 private fun LinhaSecaoRecebida(tipo: TipoMinutagem, secao: SecaoRecebida?) {
-    val (nome, cor) = when (tipo) {
-        TipoMinutagem.ABERTURA -> "Abertura" to Color(0xFF4F9CFF)
-        TipoMinutagem.RECAP -> "Recap" to Color(0xFFFFBF33)
-        TipoMinutagem.ENCERRAMENTO -> "Encerramento" to Color(0xFFB87AFF)
+    val nome = when (tipo) {
+        TipoMinutagem.ABERTURA -> "Abertura"
+        TipoMinutagem.RECAP -> "Recap"
+        TipoMinutagem.ENCERRAMENTO -> "Encerramento"
     }
+    val cor = com.kalidorabr.bancodeminutagens.ui.temaa.corSecaoTemaA(tipo)
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(10.dp).clip(CircleShape).background(cor))
         Spacer(Modifier.width(10.dp))

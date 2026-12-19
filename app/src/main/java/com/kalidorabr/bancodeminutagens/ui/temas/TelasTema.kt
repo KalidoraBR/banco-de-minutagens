@@ -489,7 +489,10 @@ fun TelaSerie(
         VisualMode.TEMA_B -> com.kalidorabr.bancodeminutagens.ui.temab.SerieDetailTemaBScreen(serie = serie, onBackClick = onBackClick, onMoverParaLixeiraClick = onMoverParaLixeiraClick, onTemporadaClick = onTemporadaClick, onSaveStatus = onSaveStatus, onSaveIdentificadores = onSaveIdentificadores, onSaveMinutagemFixa = onSaveMinutagemFixa, onContinueClick = onContinueClick, onSyncTmdbClick = onSyncTmdbClick, isSyncingTmdb = isSyncingTmdb)
         else -> SerieDetailTemaAScreen(serie = serie, onBackClick = onBackClick, onShareClick = onShareClick, onStatusClick = onStatusClick, onIdentificadoresClick = onIdentificadoresClick, onMinutagemFixaClick = onMinutagemFixaClick, onMoverParaLixeiraClick = onMoverParaLixeiraClick, onTemporadaClick = onTemporadaClick, onSaveStatus = onSaveStatus, onSaveIdentificadores = onSaveIdentificadores, onSaveMinutagemFixa = onSaveMinutagemFixa, onContinueClick = onContinueClick, onSyncTmdbClick = onSyncTmdbClick, isSyncingTmdb = isSyncingTmdb)
     }
-    CartaoPendentesLegacy(pendentesLegacy, onAbrirPendenteLegacy, Modifier.align(Alignment.BottomCenter))
+    CartaoPendentesLegacy(
+        pendentesLegacy, onAbrirPendenteLegacy, Modifier.align(Alignment.BottomCenter),
+        acimaDoBotao = remember(serie) { com.kalidorabr.bancodeminutagens.model.SerieProgressoUtils.encontrarProximoEpisodio(serie) != null }
+    )
   }
 }
 
@@ -509,7 +512,10 @@ fun TelaLinhaSerie(
             VisualMode.TEMA_D -> com.kalidorabr.bancodeminutagens.ui.temad.SerieTemaDCardItem(serie = serie, onOpenSerieClick = onOpenSerieClick, onContinueClick = onContinueClick, cardVaiAoEpisodio = cardVaiAoEpisodio)
             else -> SerieTemaACardItem(serie = serie, onOpenSerieClick = onOpenSerieClick, onContinueClick = onContinueClick, cardVaiAoEpisodio = cardVaiAoEpisodio)
         }
-        SeloPendentesLegacy(pendentesLegacy, Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 22.dp))
+        SeloPendentesLegacy(
+            pendentesLegacy,
+            Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = if (LocalModoVisual.current == VisualMode.TEMA_D) 80.dp else 32.dp)
+        )
     }
 }
 

@@ -473,7 +473,7 @@ private fun EtiquetaTemaA(
 
 /** Cor de cada seção. Encerramento: lilás, ou ciano quando a cor de destaque já é roxa. */
 @Composable
-private fun corSecaoTemaA(tipo: TipoMinutagem): Color {
+internal fun corSecaoTemaA(tipo: TipoMinutagem): Color {
     val accent = MaterialTheme.colorScheme.primary
     return when (tipo) {
         TipoMinutagem.ABERTURA -> accent
