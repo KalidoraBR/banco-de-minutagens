@@ -29,6 +29,14 @@ function doGet(e) {
       return handleImportToApp(spreadsheetId);
     }
 
+    // Minutagens marcadas no player do Legacy (TV): ficam esperando o OK no app.
+    if (action === "receber_do_player") {
+      return createJsonResponse(receberDoPlayer_(e.parameter));
+    }
+    if (action === "pendentes_do_player") {
+      return createJsonResponse({ success: true, pendentes: lerPendentes_() });
+    }
+
     return createJsonResponse({
       success: false,
       error: "Ação inválida para GET."
@@ -54,6 +62,10 @@ function doPost(e) {
     if (action === "clearEpisodes") {
       const ss = getSpreadsheet(spreadsheetId);
       return createJsonResponse(handleClearEpisodes(payload, ss));
+    }
+
+    if (action === "resolver_pendentes") {
+      return createJsonResponse(resolverPendentes_(payload.chaves || []));
     }
 
     if (action === "export_to_sheets") {
@@ -1066,4 +1078,96 @@ function normalizar_(texto) {
     .replace(/[̀-ͯ]/g, '')
     .trim()
     .toUpperCase();
+}
+
+/**
+ * ============================================================================
+ * 8. CAIXA DE ENTRADA DO PLAYER (Legacy na TV)
+ * ============================================================================
+ * O botão do cronômetro no player do Legacy manda abertura, recap e
+ * encerramento de um episódio (em segundos) com action=receber_do_player.
+ * Nada vai para as abas aqui: o pedido fica guardado nas propriedades do
+ * script até o app do celular mostrar "Chegaram estas minutagens, está certo?".
+ * No OK, o app grava no episódio e sincroniza a planilha como sempre (e envia
+ * ao IntroDB se estiver ligado); depois pede resolver_pendentes para limpar.
+ * Um envio novo do MESMO episódio substitui o anterior.
+ */
+var PENDENTES_CHAVE = "PENDENTES_PLAYER";
+var PENDENTES_MAX = 300;
+
+function lerPendentes_() {
+  var bruto = PropertiesService.getScriptProperties().getProperty(PENDENTES_CHAVE);
+  if (!bruto) return [];
+  try {
+    var lista = JSON.parse(bruto);
+    return Array.isArray(lista) ? lista : [];
+  } catch (erro) {
+    return [];
+  }
+}
+
+function gravarPendentes_(lista) {
+  var props = PropertiesService.getScriptProperties();
+  if (!lista.length) props.deleteProperty(PENDENTES_CHAVE);
+  else props.setProperty(PENDENTES_CHAVE, JSON.stringify(lista));
+}
+
+function segundosParametro_(valor) {
+  if (valor === undefined || valor === null || valor === "") return null;
+  var n = Math.round(Number(valor));
+  return isFinite(n) && n >= 0 && n < 6 * 3600 ? n : null;
+}
+
+function inteiroParametro_(valor) {
+  var n = parseInt(valor, 10);
+  return isFinite(n) ? n : 0;
+}
+
+function receberDoPlayer_(p) {
+  var tmdbId = normalizeTmdbId(p.tmdb || "");
+  var imdb = String(p.imdb || "").trim().slice(0, 32);
+  var temporada = inteiroParametro_(p.tt) > 0 || inteiroParametro_(p.te) > 0 ? inteiroParametro_(p.tt) : inteiroParametro_(p.t);
+  var episodio = inteiroParametro_(p.te) > 0 ? inteiroParametro_(p.te) : inteiroParametro_(p.e);
+  if ((!tmdbId && !imdb) || episodio <= 0) {
+    return { success: false, error: "Episódio sem identificação (tmdb ou imdb, temporada e episódio)." };
+  }
+  var item = {
+    chave: (tmdbId || imdb) + ":" + temporada + ":" + episodio,
+    tmdbId: tmdbId,
+    imdb: imdb,
+    serie: String(p.serie || "").slice(0, 160),
+    temporada: temporada,
+    episodio: episodio,
+    abertura: { inicio: segundosParametro_(p.ai), fim: segundosParametro_(p.af) },
+    recap: { inicio: segundosParametro_(p.ri), fim: segundosParametro_(p.rf) },
+    encerramento: { inicio: segundosParametro_(p.ei), fim: segundosParametro_(p.ef) },
+    duracao: segundosParametro_(p.dur),
+    origem: String(p.origem || "Player").slice(0, 32),
+    recebidoEm: new Date().toISOString()
+  };
+  var trava = LockService.getScriptLock();
+  if (!trava.tryLock(10000)) return { success: false, error: "Planilha ocupada, tente de novo." };
+  try {
+    var lista = lerPendentes_().filter(function (x) { return x.chave !== item.chave; });
+    lista.push(item);
+    while (lista.length > PENDENTES_MAX) lista.shift();
+    gravarPendentes_(lista);
+  } finally {
+    trava.releaseLock();
+  }
+  return { success: true, chave: item.chave };
+}
+
+function resolverPendentes_(chaves) {
+  var tirar = {};
+  (chaves || []).forEach(function (c) { tirar[String(c)] = true; });
+  var trava = LockService.getScriptLock();
+  if (!trava.tryLock(10000)) return { success: false, error: "Planilha ocupada, tente de novo." };
+  try {
+    var lista = lerPendentes_().filter(function (x) { return !tirar[x.chave]; });
+    gravarPendentes_(lista);
+    return { success: true, restantes: lista.length };
+  } finally {
+    trava.releaseLock();
+  }
 }

@@ -68,6 +68,7 @@ Você adiciona a série pelo nome, o app traz temporadas, episódios, pôsteres 
 | 🎬 **TMDB** | Séries, temporadas, episódios, pôsteres, datas e duração de cada episódio |
 | 📊 **Google Sheets** | Exporta, importa e sincroniza as minutagens com a sua planilha. O [código da planilha](app/src/main/assets/BancoDeMinutagens.gs) é copiado pelo app em Ajustes › Sincronização |
 | ⏭️ **IntroDB** | Envia as suas minutagens para o [introdb.app](https://introdb.app), confere o que já existe lá e importa tempos para as seções vazias |
+| 📺 **Legacy (TV)** | Marque abertura, recap e encerramento no player do Legacy, com o episódio pausado; o app pergunta "está certo?" e, no OK, grava no episódio, na planilha e no IntroDB. Usa o mesmo link do App da Web da planilha |
 
 ## Instalar
 

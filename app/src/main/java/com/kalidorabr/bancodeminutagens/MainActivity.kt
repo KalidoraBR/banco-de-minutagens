@@ -928,6 +928,59 @@ fun BancoDeMinutagensApp(
         }
     }
 
+    // ---------- Minutagens marcadas no player do Legacy (TV) ----------
+    // A TV manda pelo código da planilha (BancoDeMinutagens.gs, seção 8); aqui elas
+    // esperam o "está certo?". No OK: grava no episódio, sincroniza a planilha e manda
+    // ao IntroDB (se tiver chave). "Depois" esconde só até o app abrir de novo.
+    var pendentesPlayer by remember { mutableStateOf<List<com.kalidorabr.bancodeminutagens.model.MinutagemRecebida>>(emptyList()) }
+    var adiadasPlayer by remember { mutableStateOf(emptySet<String>()) }
+    var ultimaBuscaPlayer by remember { mutableStateOf(0L) }
+    fun buscarPendentesPlayer(forcar: Boolean = false) {
+        val url = prefs.getConfig().scriptUrl
+        if (url.isBlank() || !isNetworkAvailable(context)) return
+        val agora = System.currentTimeMillis()
+        if (!forcar && agora - ultimaBuscaPlayer < 20_000L) return
+        ultimaBuscaPlayer = agora
+        coroutineScope.launch {
+            com.kalidorabr.bancodeminutagens.data.PlayerPendentes.buscar(url)?.let { pendentesPlayer = it }
+        }
+    }
+    fun tirarPendentePlayer(r: com.kalidorabr.bancodeminutagens.model.MinutagemRecebida) {
+        pendentesPlayer = pendentesPlayer.filterNot { it.chave == r.chave }
+        val url = prefs.getConfig().scriptUrl
+        if (url.isNotBlank()) coroutineScope.launch {
+            com.kalidorabr.bancodeminutagens.data.PlayerPendentes.resolver(url, listOf(r.chave))
+        }
+    }
+    fun confirmarPendentePlayer(r: com.kalidorabr.bancodeminutagens.model.MinutagemRecebida) {
+        val aplicado = com.kalidorabr.bancodeminutagens.model.MinutagensRecebidas.aplicar(seriesListState, r)
+        if (aplicado == null) {
+            Toast.makeText(context, "Não deu para salvar: confira se a série e o episódio estão no app.", Toast.LENGTH_LONG).show()
+            return
+        }
+        val (novas, destino) = aplicado
+        val antes = seriesListState
+        atualizarESalvarSeries(novas)
+        registrarProgresso(antes)
+        tirarPendentePlayer(r)
+        // Planilha: ele confirmou, então sincroniza mesmo com a sincronização automática desligada
+        coroutineScope.launch { executarAutoExportacao(SyncOperation.SAVE_EPISODE, forcar = true) }
+        if (chaveIntroDb.isNotBlank()) {
+            enviarAoIntroDb(destino.serie.id, destino.temporada.id, setOf(destino.episodio.id), comPopup = false)
+        }
+        Toast.makeText(context, "Minutagens salvas em ${destino.serie.titulo} T${r.temporada}E${r.episodio}", Toast.LENGTH_SHORT).show()
+    }
+    LaunchedEffect(seriesListState.isNotEmpty()) {
+        if (seriesListState.isNotEmpty()) buscarPendentesPlayer(forcar = true)
+    }
+    androidx.compose.runtime.DisposableEffect(donoCiclo) {
+        val observador = androidx.lifecycle.LifecycleEventObserver { _, evento ->
+            if (evento == androidx.lifecycle.Lifecycle.Event.ON_RESUME && seriesListState.isNotEmpty()) buscarPendentesPlayer()
+        }
+        donoCiclo.lifecycle.addObserver(observador)
+        onDispose { donoCiclo.lifecycle.removeObserver(observador) }
+    }
+
     var selectedHomeFilter by remember { mutableStateOf("Em andamento") }
     var selectedSerieId by remember { mutableStateOf<String?>(null) }
     var selectedTemporadaId by remember { mutableStateOf<String?>(null) }
@@ -2114,6 +2167,23 @@ fun BancoDeMinutagensApp(
 
 
             com.kalidorabr.bancodeminutagens.ui.temas.DialogoIntroDb(progressoIntroDb, onFechar = { progressoIntroDb = null })
+
+            // "Chegaram estas minutagens do Legacy, está certo?" (uma por vez)
+            val visiveisPlayer = pendentesPlayer.filterNot { it.chave in adiadasPlayer }
+            val recebida = if (progressoIntroDb == null) visiveisPlayer.firstOrNull() else null
+            if (recebida != null) {
+                val destinoRecebido = com.kalidorabr.bancodeminutagens.model.MinutagensRecebidas.localizar(seriesListState, recebida)
+                com.kalidorabr.bancodeminutagens.ui.temas.DialogoMinutagemRecebida(
+                    recebida = recebida,
+                    tituloSerie = destinoRecebido?.serie?.titulo ?: recebida.serie.ifBlank { "Série" },
+                    secoes = com.kalidorabr.bancodeminutagens.model.MinutagensRecebidas.secoes(recebida, destinoRecebido?.serie),
+                    serieNoApp = destinoRecebido != null,
+                    restantes = visiveisPlayer.size,
+                    onConfirmar = { confirmarPendentePlayer(recebida) },
+                    onDescartar = { tirarPendentePlayer(recebida) },
+                    onDepois = { adiadasPlayer = adiadasPlayer + recebida.chave }
+                )
+            }
 
             com.kalidorabr.bancodeminutagens.ui.temas.DialogoSerieFinalizada(
                 serie = serieComemorada,
