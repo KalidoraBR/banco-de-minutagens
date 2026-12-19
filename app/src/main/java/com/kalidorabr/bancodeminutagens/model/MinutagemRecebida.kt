@@ -45,12 +45,20 @@ data class DestinoRecebido(val serie: SerieItem, val temporada: TemporadaItem, v
 
 object MinutagensRecebidas {
 
-    /** A série pelo TMDB (o id das séries do app) ou, na falta, pelo IMDb; depois temporada e episódio. */
-    fun localizar(series: List<SerieItem>, r: MinutagemRecebida): DestinoRecebido? {
+    /** A série pelo TMDB (o id das séries do app) ou, na falta, pelo IMDb. */
+    fun serieDe(series: List<SerieItem>, r: MinutagemRecebida): SerieItem? {
         val ativas = series.filter { !it.isDeleted }
-        val serie = ativas.firstOrNull { r.tmdbId.isNotBlank() && it.id.trim() == r.tmdbId.trim() }
+        return ativas.firstOrNull { r.tmdbId.isNotBlank() && it.id.trim() == r.tmdbId.trim() }
             ?: ativas.firstOrNull { r.imdb.isNotBlank() && it.imdbId.equals(r.imdb, ignoreCase = true) }
-            ?: return null
+    }
+
+    /** Quantas minutagens do player esperam em cada série (id da série -> quantidade). */
+    fun contagemPorSerie(series: List<SerieItem>, pendentes: List<MinutagemRecebida>): Map<String, Int> =
+        pendentes.mapNotNull { serieDe(series, it)?.id }.groupingBy { it }.eachCount()
+
+    /** A série, depois a temporada e o episódio. */
+    fun localizar(series: List<SerieItem>, r: MinutagemRecebida): DestinoRecebido? {
+        val serie = serieDe(series, r) ?: return null
         val temporada = serie.temporadas.firstOrNull { SerieProgressoUtils.numeroTemporada(it.numero) == r.temporada }
             ?: return null
         val episodio = temporada.episodios.firstOrNull { it.numero == r.episodio } ?: return null

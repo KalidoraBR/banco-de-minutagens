@@ -476,14 +476,21 @@ fun TelaSerie(
     onSaveMinutagemFixa: (Boolean, Boolean, Boolean, String, String, String) -> Unit = { _, _, _, _, _, _ -> },
     onContinueClick: (DestinoEpisodio) -> Unit = {},
     onSyncTmdbClick: () -> Unit = {},
-    isSyncingTmdb: Boolean = false
+    isSyncingTmdb: Boolean = false,
+    pendentesLegacy: List<com.kalidorabr.bancodeminutagens.model.MinutagemRecebida> = emptyList(),
+    onAbrirPendenteLegacy: (com.kalidorabr.bancodeminutagens.model.MinutagemRecebida) -> Unit = {}
 ) {
+  // As minutagens que chegaram do Legacy (TV) para ESTA série ficam num cartão por cima
+  // da página, em qualquer visual: cada episódio abre o "está certo?".
+  Box(Modifier.fillMaxSize()) {
     when (LocalModoVisual.current) {
         // Os temas B, C e D usam as telas do A até ganharem o próprio desenho.
         VisualMode.TEMA_D -> com.kalidorabr.bancodeminutagens.ui.temad.SerieDetailTemaDScreen(serie = serie, onBackClick = onBackClick, onMoverParaLixeiraClick = onMoverParaLixeiraClick, onTemporadaClick = onTemporadaClick, onSaveStatus = onSaveStatus, onSaveIdentificadores = onSaveIdentificadores, onSaveMinutagemFixa = onSaveMinutagemFixa, onContinueClick = onContinueClick, onSyncTmdbClick = onSyncTmdbClick, isSyncingTmdb = isSyncingTmdb)
         VisualMode.TEMA_B -> com.kalidorabr.bancodeminutagens.ui.temab.SerieDetailTemaBScreen(serie = serie, onBackClick = onBackClick, onMoverParaLixeiraClick = onMoverParaLixeiraClick, onTemporadaClick = onTemporadaClick, onSaveStatus = onSaveStatus, onSaveIdentificadores = onSaveIdentificadores, onSaveMinutagemFixa = onSaveMinutagemFixa, onContinueClick = onContinueClick, onSyncTmdbClick = onSyncTmdbClick, isSyncingTmdb = isSyncingTmdb)
         else -> SerieDetailTemaAScreen(serie = serie, onBackClick = onBackClick, onShareClick = onShareClick, onStatusClick = onStatusClick, onIdentificadoresClick = onIdentificadoresClick, onMinutagemFixaClick = onMinutagemFixaClick, onMoverParaLixeiraClick = onMoverParaLixeiraClick, onTemporadaClick = onTemporadaClick, onSaveStatus = onSaveStatus, onSaveIdentificadores = onSaveIdentificadores, onSaveMinutagemFixa = onSaveMinutagemFixa, onContinueClick = onContinueClick, onSyncTmdbClick = onSyncTmdbClick, isSyncingTmdb = isSyncingTmdb)
     }
+    CartaoPendentesLegacy(pendentesLegacy, onAbrirPendenteLegacy, Modifier.align(Alignment.BottomCenter))
+  }
 }
 
 @Composable
@@ -494,10 +501,15 @@ fun TelaLinhaSerie(
     modifier: Modifier = Modifier,
     cardVaiAoEpisodio: Boolean = false
 ) {
-    when (LocalModoVisual.current) {
-        // Os temas B, C e D usam as telas do A até ganharem o próprio desenho.
-        VisualMode.TEMA_D -> com.kalidorabr.bancodeminutagens.ui.temad.SerieTemaDCardItem(serie = serie, onOpenSerieClick = onOpenSerieClick, modifier = modifier, onContinueClick = onContinueClick, cardVaiAoEpisodio = cardVaiAoEpisodio)
-        else -> SerieTemaACardItem(serie = serie, onOpenSerieClick = onOpenSerieClick, onContinueClick = onContinueClick, modifier = modifier, cardVaiAoEpisodio = cardVaiAoEpisodio)
+    // Selo discreto no canto quando há minutagens do Legacy (TV) para conferir nesta série.
+    val pendentesLegacy = LocalPendentesLegacy.current[serie.id] ?: 0
+    Box(modifier) {
+        when (LocalModoVisual.current) {
+            // Os temas B, C e D usam as telas do A até ganharem o próprio desenho.
+            VisualMode.TEMA_D -> com.kalidorabr.bancodeminutagens.ui.temad.SerieTemaDCardItem(serie = serie, onOpenSerieClick = onOpenSerieClick, onContinueClick = onContinueClick, cardVaiAoEpisodio = cardVaiAoEpisodio)
+            else -> SerieTemaACardItem(serie = serie, onOpenSerieClick = onOpenSerieClick, onContinueClick = onContinueClick, cardVaiAoEpisodio = cardVaiAoEpisodio)
+        }
+        SeloPendentesLegacy(pendentesLegacy, Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 22.dp))
     }
 }
 

@@ -928,12 +928,28 @@ fun BancoDeMinutagensApp(
         }
     }
 
+    var selectedHomeFilter by remember { mutableStateOf("Em andamento") }
+    var selectedSerieId by remember { mutableStateOf<String?>(null) }
+    var selectedTemporadaId by remember { mutableStateOf<String?>(null) }
+    var selectedEpisodioId by remember { mutableStateOf<String?>(null) }
+    var selectedSecaoTipo by remember { mutableStateOf<TipoMinutagem?>(null) }
+    var isSyncingTmdbTemaA by remember { mutableStateOf(false) }
+    var pendingUndoCopyState by remember { mutableStateOf<PendingUndoCopy?>(null) }
+    // "Salvo · Desfazer": guarda como a seção estava antes de salvar, por alguns segundos
+    var pendingUndoSaveState by remember { mutableStateOf<PendingUndoCopy?>(null) }
+    var saveUndoSincronizou by remember { mutableStateOf(false) }
+    var saveUndoJob by remember { mutableStateOf<Job?>(null) }
+    var pendingUndoBatchState by remember { mutableStateOf<PendingUndoBatch?>(null) }
+    var copyUndoJob by remember { mutableStateOf<Job?>(null) }
+    var batchUndoJob by remember { mutableStateOf<Job?>(null) }
+
     // ---------- Minutagens marcadas no player do Legacy (TV) ----------
-    // A TV manda pelo código da planilha (BancoDeMinutagens.gs, seção 8); aqui elas
-    // esperam o "está certo?". No OK: grava no episódio, sincroniza a planilha e manda
-    // ao IntroDB (se tiver chave). "Depois" esconde só até o app abrir de novo.
+    // A TV manda pelo código da planilha (BancoDeMinutagens.gs, seção 8). Cada uma espera
+    // na página da SUA série (cartão no rodapé), com um selo no cartão da série na lista.
+    // Confirmar: grava no episódio, sincroniza a planilha e manda ao IntroDB (se tiver chave).
+    // Editar: grava no episódio e abre o episódio para ajustar (sincroniza no Concluir).
     var pendentesPlayer by remember { mutableStateOf<List<com.kalidorabr.bancodeminutagens.model.MinutagemRecebida>>(emptyList()) }
-    var adiadasPlayer by remember { mutableStateOf(emptySet<String>()) }
+    var pendenteAberto by remember { mutableStateOf<com.kalidorabr.bancodeminutagens.model.MinutagemRecebida?>(null) }
     var ultimaBuscaPlayer by remember { mutableStateOf(0L) }
     fun buscarPendentesPlayer(forcar: Boolean = false) {
         val url = prefs.getConfig().scriptUrl
@@ -951,6 +967,22 @@ fun BancoDeMinutagensApp(
         if (url.isNotBlank()) coroutineScope.launch {
             com.kalidorabr.bancodeminutagens.data.PlayerPendentes.resolver(url, listOf(r.chave))
         }
+    }
+    fun editarPendentePlayer(r: com.kalidorabr.bancodeminutagens.model.MinutagemRecebida) {
+        val aplicado = com.kalidorabr.bancodeminutagens.model.MinutagensRecebidas.aplicar(seriesListState, r)
+        val destino = if (aplicado != null) {
+            val antes = seriesListState
+            atualizarESalvarSeries(aplicado.first)
+            registrarProgresso(antes)
+            tirarPendentePlayer(r)
+            aplicado.second
+        } else {
+            // nada completo para gravar: só abre o episódio e a pendência continua na série
+            com.kalidorabr.bancodeminutagens.model.MinutagensRecebidas.localizar(seriesListState, r)
+        } ?: return
+        selectedSerieId = destino.serie.id
+        selectedTemporadaId = destino.temporada.id
+        selectedEpisodioId = destino.episodio.id
     }
     fun confirmarPendentePlayer(r: com.kalidorabr.bancodeminutagens.model.MinutagemRecebida) {
         val aplicado = com.kalidorabr.bancodeminutagens.model.MinutagensRecebidas.aplicar(seriesListState, r)
@@ -980,21 +1012,6 @@ fun BancoDeMinutagensApp(
         donoCiclo.lifecycle.addObserver(observador)
         onDispose { donoCiclo.lifecycle.removeObserver(observador) }
     }
-
-    var selectedHomeFilter by remember { mutableStateOf("Em andamento") }
-    var selectedSerieId by remember { mutableStateOf<String?>(null) }
-    var selectedTemporadaId by remember { mutableStateOf<String?>(null) }
-    var selectedEpisodioId by remember { mutableStateOf<String?>(null) }
-    var selectedSecaoTipo by remember { mutableStateOf<TipoMinutagem?>(null) }
-    var isSyncingTmdbTemaA by remember { mutableStateOf(false) }
-    var pendingUndoCopyState by remember { mutableStateOf<PendingUndoCopy?>(null) }
-    // "Salvo · Desfazer": guarda como a seção estava antes de salvar, por alguns segundos
-    var pendingUndoSaveState by remember { mutableStateOf<PendingUndoCopy?>(null) }
-    var saveUndoSincronizou by remember { mutableStateOf(false) }
-    var saveUndoJob by remember { mutableStateOf<Job?>(null) }
-    var pendingUndoBatchState by remember { mutableStateOf<PendingUndoBatch?>(null) }
-    var copyUndoJob by remember { mutableStateOf<Job?>(null) }
-    var batchUndoJob by remember { mutableStateOf<Job?>(null) }
 
     BackHandler(
         enabled = selectedSecaoTipo != null || selectedEpisodioId != null ||
@@ -1841,6 +1858,10 @@ fun BancoDeMinutagensApp(
             } else if (selectedSerieId != null && activeSerie != null) {
                 TelaSerie(
                     serie = activeSerie,
+                    pendentesLegacy = pendentesPlayer.filter {
+                        com.kalidorabr.bancodeminutagens.model.MinutagensRecebidas.serieDe(seriesListState, it)?.id == activeSerie.id
+                    },
+                    onAbrirPendenteLegacy = { pendenteAberto = it },
                     onBackClick = {
                         selectedSerieId = null
                     },
@@ -2057,6 +2078,9 @@ fun BancoDeMinutagensApp(
         }
 
         Box(modifier = Modifier.fillMaxSize()) {
+            val contagemPendentesPlayer = remember(pendentesPlayer, seriesListState) {
+                com.kalidorabr.bancodeminutagens.model.MinutagensRecebidas.contagemPorSerie(seriesListState, pendentesPlayer)
+            }
             val destinoAtual = NavDestinoTemaA(selectedSerieId, selectedTemporadaId, selectedEpisodioId)
             SharedTransitionLayout {
                 CompositionLocalProvider(LocalSharedTemaA provides this) {
@@ -2072,7 +2096,10 @@ fun BancoDeMinutagensApp(
                         },
                         label = "navegacaoTemaA"
                     ) { alvo ->
-                        CompositionLocalProvider(LocalAnimScopeTemaA provides this) {
+                        CompositionLocalProvider(
+                            LocalAnimScopeTemaA provides this,
+                            com.kalidorabr.bancodeminutagens.ui.temas.LocalPendentesLegacy provides contagemPendentesPlayer
+                        ) {
                             telaNavegacao(alvo)
                         }
                     }
@@ -2168,9 +2195,8 @@ fun BancoDeMinutagensApp(
 
             com.kalidorabr.bancodeminutagens.ui.temas.DialogoIntroDb(progressoIntroDb, onFechar = { progressoIntroDb = null })
 
-            // "Chegaram estas minutagens do Legacy, está certo?" (uma por vez)
-            val visiveisPlayer = pendentesPlayer.filterNot { it.chave in adiadasPlayer }
-            val recebida = if (progressoIntroDb == null) visiveisPlayer.firstOrNull() else null
+            // "Chegaram estas minutagens do Legacy, está certo?", aberto pelo cartão da série
+            val recebida = pendenteAberto?.takeIf { a -> pendentesPlayer.any { it.chave == a.chave } }
             if (recebida != null) {
                 val destinoRecebido = com.kalidorabr.bancodeminutagens.model.MinutagensRecebidas.localizar(seriesListState, recebida)
                 com.kalidorabr.bancodeminutagens.ui.temas.DialogoMinutagemRecebida(
@@ -2178,10 +2204,10 @@ fun BancoDeMinutagensApp(
                     tituloSerie = destinoRecebido?.serie?.titulo ?: recebida.serie.ifBlank { "Série" },
                     secoes = com.kalidorabr.bancodeminutagens.model.MinutagensRecebidas.secoes(recebida, destinoRecebido?.serie),
                     serieNoApp = destinoRecebido != null,
-                    restantes = visiveisPlayer.size,
-                    onConfirmar = { confirmarPendentePlayer(recebida) },
-                    onDescartar = { tirarPendentePlayer(recebida) },
-                    onDepois = { adiadasPlayer = adiadasPlayer + recebida.chave }
+                    onConfirmar = { pendenteAberto = null; confirmarPendentePlayer(recebida) },
+                    onEditar = { pendenteAberto = null; editarPendentePlayer(recebida) },
+                    onDescartar = { pendenteAberto = null; tirarPendentePlayer(recebida) },
+                    onFechar = { pendenteAberto = null }
                 )
             }
 

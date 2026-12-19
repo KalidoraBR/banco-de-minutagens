@@ -82,4 +82,10 @@ class MinutagemRecebidaTest {
         assertNull(MinutagensRecebidas.localizar(listOf(serie()), recebida(tmdb = "999")))
         assertNull(MinutagensRecebidas.localizar(listOf(serie()), recebida(e = 9)))
     }
+
+    @Test
+    fun contaPendenciasPorSerie() {
+        val c = MinutagensRecebidas.contagemPorSerie(listOf(serie()), listOf(recebida(e = 1), recebida(e = 2), recebida(tmdb = "999")))
+        assertEquals(mapOf("1396" to 2), c)
+    }
 }

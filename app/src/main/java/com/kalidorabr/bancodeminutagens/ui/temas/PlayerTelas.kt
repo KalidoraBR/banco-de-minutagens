@@ -17,11 +17,14 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,10 +43,86 @@ import com.kalidorabr.bancodeminutagens.ui.temaa.TemaATokens
 import com.kalidorabr.bancodeminutagens.ui.temaa.components.TemaAPrimaryButton
 import com.kalidorabr.bancodeminutagens.ui.temaa.components.TemaASecondaryButton
 
+/** Quantas minutagens do player do Legacy esperam em cada série (id da série -> quantidade). */
+val LocalPendentesLegacy = compositionLocalOf { emptyMap<String, Int>() }
+
+private val CorLegacy = Color(0xFF4F9CFF)
+
+/** Selo discreto no cartão da série, na lista: há minutagens do Legacy para conferir. */
+@Composable
+fun SeloPendentesLegacy(quantidade: Int, modifier: Modifier = Modifier) {
+    if (quantidade <= 0) return
+    Row(
+        modifier.clip(RoundedCornerShape(50)).background(CorLegacy).padding(horizontal = 8.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(Icons.Outlined.Timer, null, tint = Color.White, modifier = Modifier.size(13.dp))
+        Spacer(Modifier.width(4.dp))
+        Text("$quantidade", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+    }
+}
+
+private fun resumoTipos(r: MinutagemRecebida): String =
+    listOf(TipoMinutagem.ABERTURA to "Abertura", TipoMinutagem.RECAP to "Recap", TipoMinutagem.ENCERRAMENTO to "Encerramento")
+        .filter { (tipo, _) -> !r.trecho(tipo).vazio }
+        .joinToString(", ") { it.second }
+
+/**
+ * Na página da série: as minutagens que chegaram do Legacy para esta série, uma linha por
+ * episódio. Tocar abre o "está certo?" daquele episódio.
+ */
+@Composable
+fun CartaoPendentesLegacy(pendentes: List<MinutagemRecebida>, onAbrir: (MinutagemRecebida) -> Unit, modifier: Modifier = Modifier) {
+    if (pendentes.isEmpty()) return
+    val ordenadas = pendentes.sortedWith(compareBy({ it.temporada }, { it.episodio }))
+    val visiveis = ordenadas.take(4)
+    Column(
+        modifier
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 16.dp)
+            .widthIn(max = 480.dp)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(TemaATokens.SuperficieSolida)
+            .padding(vertical = 8.dp)
+    ) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.Timer, null, tint = CorLegacy, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(
+                if (pendentes.size == 1) "1 minutagem do Legacy para conferir" else "${pendentes.size} minutagens do Legacy para conferir",
+                color = TemaATokens.TextWhite, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold
+            )
+        }
+        visiveis.forEach { r ->
+            Row(
+                Modifier.fillMaxWidth().clickable { onAbrir(r) }.padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "T${r.temporada}E${r.episodio}",
+                    color = TemaATokens.TextWhite, fontSize = 14.sp, fontWeight = FontWeight.Bold, fontFamily = TemaATokens.FontMono
+                )
+                Spacer(Modifier.width(12.dp))
+                Text(resumoTipos(r), color = TemaATokens.TextGray, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Text("Conferir", color = CorLegacy, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Icon(Icons.Filled.ChevronRight, null, tint = CorLegacy, modifier = Modifier.size(18.dp))
+            }
+        }
+        if (ordenadas.size > visiveis.size) {
+            Text(
+                "e mais ${ordenadas.size - visiveis.size}",
+                color = TemaATokens.TextGray, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+            )
+        }
+    }
+}
+
 /**
  * "Chegaram estas minutagens, está certo?": o que foi marcado no player do Legacy (TV).
- * [secoes] já vem completada pela minutagem fixa da série. [serieNoApp] false = a série
- * (ou o episódio) não está no app; aí só dá para descartar ou deixar para depois.
+ * [secoes] já vem completada pela minutagem fixa da série. [serieNoApp] false = o episódio
+ * não está no app; aí só dá para descartar.
+ * Confirmar grava e sincroniza; Editar grava no episódio e abre o episódio para ajustar.
  */
 @Composable
 fun DialogoMinutagemRecebida(
@@ -51,15 +130,15 @@ fun DialogoMinutagemRecebida(
     tituloSerie: String,
     secoes: List<SecaoRecebida>,
     serieNoApp: Boolean,
-    restantes: Int,
     onConfirmar: () -> Unit,
+    onEditar: () -> Unit,
     onDescartar: () -> Unit,
-    onDepois: () -> Unit
+    onFechar: () -> Unit
 ) {
     if (recebida == null) return
     val accent = MaterialTheme.colorScheme.primary
     val algumaCompleta = secoes.any { it.completa }
-    Dialog(onDismissRequest = onDepois, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = onFechar, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Column(
                 Modifier
@@ -97,8 +176,8 @@ fun DialogoMinutagemRecebida(
                 }
 
                 val aviso = when {
-                    !serieNoApp -> "Esta série ou este episódio ainda não está no app. Adicione a série e abra o app de novo para confirmar."
-                    !algumaCompleta -> "Só chegou um dos tempos e a série não tem minutagem fixa para calcular o outro. Complete no episódio."
+                    !serieNoApp -> "Este episódio ainda não está no app. Atualize a série pelo TMDB e confira de novo."
+                    !algumaCompleta -> "Só chegou um dos tempos e a série não tem minutagem fixa para calcular o outro. Toque em Editar para completar no episódio."
                     secoes.any { !it.completa } -> "O que está incompleto não será salvo."
                     else -> null
                 }
@@ -117,8 +196,8 @@ fun DialogoMinutagemRecebida(
                     TemaAPrimaryButton("Confirmar", onClick = onConfirmar, modifier = Modifier.fillMaxWidth())
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (serieNoApp) TemaASecondaryButton("Editar", onEditar, Modifier.weight(1f))
                     TemaASecondaryButton("Descartar", onDescartar, Modifier.weight(1f))
-                    TemaASecondaryButton(if (restantes > 1) "Depois ($restantes)" else "Depois", onDepois, Modifier.weight(1f))
                 }
             }
         }
