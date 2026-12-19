@@ -62,9 +62,17 @@ data class VersaoHistoricoItem(
 
 val historicoVersoesApp = listOf(
     VersaoHistoricoItem(
-        versao = "1.20",
+        versao = "1.21",
         data = "19/12/2026",
         isAtual = true,
+        alteracoes = listOf(
+            "O \"Não possui\" marcado no player do Legacy (TV) chega ao app: aparece no \"está certo?\" e, ao Confirmar, a seção fica como \"Não possui\" no episódio.",
+            "Precisa do código novo da planilha (Apps Script) implantado como Nova versão."
+        )
+    ),
+    VersaoHistoricoItem(
+        versao = "1.20",
+        data = "19/12/2026",
         alteracoes = listOf(
             "Recebe as minutagens marcadas no player do Legacy (TV), pela caixa de entrada da planilha.",
             "As minutagens recebidas ficam dentro de cada série: selo de cronômetro na lista da Início e cartão no rodapé da página da série.",
