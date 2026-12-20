@@ -272,6 +272,30 @@ fun TemporadaDetailTemaAScreen(
                 }
             }
 
+            // Só aparece quando há episódios esperando a revisão do IntroDB
+            androidx.compose.runtime.LaunchedEffect(emRevisaoIntroDb.isEmpty()) {
+                if (emRevisaoIntroDb.isEmpty() && filtro == FiltroEpTemaA.REVISAO) filtro = FiltroEpTemaA.TODOS
+            }
+            if (emRevisaoIntroDb.isNotEmpty()) {
+                val on = filtro == FiltroEpTemaA.REVISAO
+                Spacer(Modifier.height(14.dp))
+                Row(
+                    Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(AzulRevisaoTemaA.copy(alpha = if (on) 0.28f else 0.12f))
+                        .clickable { filtro = if (on) FiltroEpTemaA.TODOS else FiltroEpTemaA.REVISAO }
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    NuvemRevisaoTemaA(Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        "Em revisão · ${emRevisaoIntroDb.count { id -> ordenados.any { it.id == id } }}",
+                        color = TemaATokens.TextWhite, fontSize = 13.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold
+                    )
+                }
+            }
+
             Spacer(Modifier.height(20.dp))
             if (TemaVisual.c) {
                 // Tema C: pílulas centralizadas; a escolhida fica branca
@@ -315,30 +339,6 @@ fun TemporadaDetailTemaAScreen(
                             fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold
                         )
                     }
-                }
-            }
-
-            // Só aparece quando há episódios esperando a revisão do IntroDB
-            androidx.compose.runtime.LaunchedEffect(emRevisaoIntroDb.isEmpty()) {
-                if (emRevisaoIntroDb.isEmpty() && filtro == FiltroEpTemaA.REVISAO) filtro = FiltroEpTemaA.TODOS
-            }
-            if (emRevisaoIntroDb.isNotEmpty()) {
-                val on = filtro == FiltroEpTemaA.REVISAO
-                Spacer(Modifier.height(10.dp))
-                Row(
-                    Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(AzulRevisaoTemaA.copy(alpha = if (on) 0.28f else 0.12f))
-                        .clickable { filtro = if (on) FiltroEpTemaA.TODOS else FiltroEpTemaA.REVISAO }
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    NuvemRevisaoTemaA(Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        "Em revisão · ${emRevisaoIntroDb.count { id -> ordenados.any { it.id == id } }}",
-                        color = TemaATokens.TextWhite, fontSize = 13.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold
-                    )
                 }
             }
 

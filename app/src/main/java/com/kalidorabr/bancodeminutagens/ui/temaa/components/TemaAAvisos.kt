@@ -1,6 +1,7 @@
 package com.kalidorabr.bancodeminutagens.ui.temaa.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kalidorabr.bancodeminutagens.ui.temaa.TemaATokens
+import com.kalidorabr.bancodeminutagens.ui.temaa.vidroTemaA
 
 enum class TipoAvisoTemaA { SUCESSO, DESFAZER, ATENCAO, ERRO }
 
@@ -61,7 +63,13 @@ fun AvisoTemaA(
             .padding(horizontal = 16.dp)
             .shadow(16.dp, RoundedCornerShape(16.dp))
             .clip(RoundedCornerShape(16.dp))
+            // base sólida: o aviso não some no fundo de nenhum visual
+            .background(TemaATokens.SuperficieSolida)
             .background(if (erro) TemaATokens.ErroFundo else TemaATokens.Neutro)
+            .then(
+                if (com.kalidorabr.bancodeminutagens.ui.temaa.TemaVisual.modo == 0) Modifier.vidroTemaA(RoundedCornerShape(16.dp))
+                else Modifier.border(1.dp, TemaATokens.DarkBorder, RoundedCornerShape(16.dp))
+            )
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

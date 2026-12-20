@@ -62,9 +62,17 @@ data class VersaoHistoricoItem(
 
 val historicoVersoesApp = listOf(
     VersaoHistoricoItem(
+        versao = "1.22",
+        data = "20/12/2026",
+        isAtual = true,
+        alteracoes = listOf(
+            "Os avisos (como \"Conferindo no IntroDB…\") ganharam fundo firme e não somem mais no fundo do visual.",
+            "Na temporada, a etiqueta \"Em revisão\" do IntroDB fica acima dos filtros, com mais espaço."
+        )
+    ),
+    VersaoHistoricoItem(
         versao = "1.21",
         data = "19/12/2026",
-        isAtual = true,
         alteracoes = listOf(
             "O \"Não possui\" marcado no player do Legacy (TV) chega ao app: aparece no \"está certo?\" e, ao Confirmar, a seção fica como \"Não possui\" no episódio.",
             "Precisa do código novo da planilha (Apps Script) implantado como Nova versão."
