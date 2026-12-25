@@ -1799,6 +1799,10 @@ fun BancoDeMinutagensApp(
                         }
                     },
                     esperandoConcluir = esperandoConcluir,
+                    onConcluirAntesDeSair = {
+                        processarConcluir()
+                        concluirEpisodio(activeSerie.id, activeTemporada.id, activeEpisodio.id)
+                    },
                     sugestoesTv = remember(pendentesPlayer, activeSerie, activeEpisodio) {
                         com.kalidorabr.bancodeminutagens.model.MinutagensRecebidas.doEpisodio(seriesParaTela, pendentesPlayer, activeEpisodio.id).map { r ->
                             val secoes = com.kalidorabr.bancodeminutagens.model.MinutagensRecebidas.secoes(r, activeSerie)

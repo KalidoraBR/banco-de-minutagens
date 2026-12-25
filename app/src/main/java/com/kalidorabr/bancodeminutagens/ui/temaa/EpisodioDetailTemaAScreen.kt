@@ -124,7 +124,9 @@ fun EpisodioDetailTemaAScreen(
     sugestoesTv: List<com.kalidorabr.bancodeminutagens.ui.temas.SugestaoTvUi> = emptyList(),
     onUsarTv: (String) -> Unit = {},
     onEditarTv: (String) -> Unit = {},
-    onDescartarTv: (String) -> Unit = {}
+    onDescartarTv: (String) -> Unit = {},
+    /** "Concluir e ir": conclui (e envia) sem trocar de tela; a saída escolhida vem depois. */
+    onConcluirAntesDeSair: () -> Unit = {}
 ) {
     val tNum = SerieProgressoUtils.numeroTemporada(temporadaLabel) ?: 1
     val rotulo = "T${tNum.toString().padStart(2, '0')} · E${numeroEpisodio.toString().padStart(2, '0')}"
@@ -146,6 +148,12 @@ fun EpisodioDetailTemaAScreen(
         } else onCopyClick(tipo)
     }
     if (secaoEditando != null) ultimaEditada = secaoEditando
+    // Saindo com as 3 seções marcadas e sem Concluir: pergunta antes (seta, voltar, temporada)
+    var saidaPendente by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val sair: (() -> Unit) -> Unit = { acao -> if (esperandoConcluir) saidaPendente = acao else acao() }
+    androidx.activity.compose.BackHandler(enabled = esperandoConcluir && secaoEditando == null && saidaPendente == null) {
+        saidaPendente = onBackClick
+    }
 
     Box(
         Modifier
@@ -169,11 +177,11 @@ fun EpisodioDetailTemaAScreen(
                     titulo = "Episódio $numeroEpisodio",
                     legenda = "$rotulo · $nomeSerie",
                     modifier = Modifier.sangrarB(TemaATokens.SideMargin),
-                    esquerda = { com.kalidorabr.bancodeminutagens.ui.temab.BotaoTopoB(Icons.AutoMirrored.Filled.ArrowBack, "Voltar", onBackClick) },
+                    esquerda = { com.kalidorabr.bancodeminutagens.ui.temab.BotaoTopoB(Icons.AutoMirrored.Filled.ArrowBack, "Voltar", { sair(onBackClick) }) },
                     direita = { com.kalidorabr.bancodeminutagens.ui.temab.BotaoTopoB(Icons.Filled.MoreVert, "Mais opções", { menuCopiar = true }, ativo = menuCopiar) }
                 )
             } else Row(verticalAlignment = Alignment.CenterVertically) {
-                CircleIconButtonTemaA(onClick = onBackClick) {
+                CircleIconButtonTemaA(onClick = { sair(onBackClick) }) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, "Voltar", tint = TemaATokens.TextWhite, modifier = Modifier.size(20.dp))
                 }
                 Text(
@@ -327,24 +335,24 @@ fun EpisodioDetailTemaAScreen(
                     ) { Icon(icone, desc, tint = if (on) Color.White else TemaATokens.Desativado, modifier = Modifier.size(22.dp)) }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    redondo(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Anterior", isAnteriorEnabled, onAnteriorClick)
+                    redondo(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Anterior", isAnteriorEnabled) { sair(onAnteriorClick) }
                     TemaAPrimaryButton(textoPrincipal, onClick = acaoPrincipal, modifier = Modifier.width(180.dp).clip(RoundedCornerShape(28.dp)), height = 56.dp, leading = iconeConcluir, enabled = podeConcluir)
-                    redondo(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Próximo", isProximoEnabled, onProximoClick)
+                    redondo(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Próximo", isProximoEnabled) { sair(onProximoClick) }
                 }
             } else {
                 TemaAPrimaryButton(textoPrincipal, onClick = acaoPrincipal, modifier = Modifier.fillMaxWidth(), leading = iconeConcluir, enabled = podeConcluir)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    BotaoSetaEpTemaA(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Episódio anterior", isAnteriorEnabled, onAnteriorClick)
+                    BotaoSetaEpTemaA(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Episódio anterior", isAnteriorEnabled) { sair(onAnteriorClick) }
                     Box(
                         Modifier
                             .weight(1f)
                             .height(48.dp)
                             .clip(RoundedCornerShape(16.dp))
                             .background(TemaATokens.DarkCardSurface)
-                            .clickable(onClick = onVoltarTemporada),
+                            .clickable { sair(onVoltarTemporada) },
                         contentAlignment = Alignment.Center
                     ) { Text("Voltar à temporada", color = TemaATokens.TextWhite, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
-                    BotaoSetaEpTemaA(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Próximo episódio", isProximoEnabled, onProximoClick)
+                    BotaoSetaEpTemaA(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Próximo episódio", isProximoEnabled) { sair(onProximoClick) }
                 }
             }
         }
@@ -374,6 +382,34 @@ fun EpisodioDetailTemaAScreen(
                 confirmarCopia = null
                 onCopyClick(ultimaCopia)
             })
+        }
+
+        TemaABottomSheet(visible = saidaPendente != null, onDismiss = { saidaPendente = null }) {
+            TemaASheetHeader(rotulo, "Concluir o E${numeroEpisodio.toString().padStart(2, '0')} antes de sair?", onClose = { saidaPendente = null })
+            Text(
+                "As 3 seções estão marcadas, mas o episódio ainda não foi concluído. Concluir deixa ele verde e envia ao IntroDB (se estiver ligado).",
+                color = TemaATokens.TextGray, fontSize = 13.sp, lineHeight = 19.sp
+            )
+            TemaAPrimaryButton(
+                "Concluir e ir",
+                onClick = {
+                    val acao = saidaPendente
+                    saidaPendente = null
+                    onConcluirAntesDeSair()
+                    acao?.invoke()
+                },
+                modifier = Modifier.fillMaxWidth(),
+                leading = { Icon(Icons.Filled.Check, null, tint = Color.White, modifier = Modifier.size(18.dp)) }
+            )
+            com.kalidorabr.bancodeminutagens.ui.temaa.components.TemaASecondaryButton(
+                "Sair sem concluir",
+                onClick = {
+                    val acao = saidaPendente
+                    saidaPendente = null
+                    acao?.invoke()
+                },
+                modifier = Modifier.fillMaxWidth()
+            )
         }
 
         TemaABottomSheet(visible = secaoEditando != null, onDismiss = onDismissEdit) {

@@ -62,9 +62,20 @@ data class VersaoHistoricoItem(
 
 val historicoVersoesApp = listOf(
     VersaoHistoricoItem(
+        versao = "1.23",
+        data = "24/12/2026",
+        isAtual = true,
+        alteracoes = listOf(
+            "As minutagens que chegam da TV (Legacy) agora aparecem dentro do episódio, num cartão \"Veio da TV\" logo abaixo das seções, com Usar, Editar e Descartar.",
+            "Mais de um envio da TV para o mesmo episódio fica empilhado (\"1 de 2\"): resolva o de cima e o próximo aparece.",
+            "Na temporada, os episódios com sugestão da TV ganham um reloginho azul; na página da série fica só uma linha com quantos são.",
+            "Usar os tempos da TV que completam as 3 seções já conclui o episódio.",
+            "Saindo de um episódio com as 3 seções marcadas sem tocar em Concluir, o app pergunta se quer concluir antes."
+        )
+    ),
+    VersaoHistoricoItem(
         versao = "1.22",
         data = "20/12/2026",
-        isAtual = true,
         alteracoes = listOf(
             "Os avisos (como \"Conferindo no IntroDB…\") ganharam fundo firme e não somem mais no fundo do visual.",
             "Na temporada, a etiqueta \"Em revisão\" do IntroDB fica acima dos filtros, com mais espaço."
