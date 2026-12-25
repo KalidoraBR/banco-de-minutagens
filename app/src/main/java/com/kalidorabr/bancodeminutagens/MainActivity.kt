@@ -985,7 +985,8 @@ fun BancoDeMinutagensApp(
         selectedEpisodioId = destino.episodio.id
     }
     fun confirmarPendentePlayer(r: com.kalidorabr.bancodeminutagens.model.MinutagemRecebida) {
-        val aplicado = com.kalidorabr.bancodeminutagens.model.MinutagensRecebidas.aplicar(seriesListState, r)
+        // Ele confirmou: se o episódio ficar com as 3 seções, já sai concluído (não precisa do Concluir)
+        val aplicado = com.kalidorabr.bancodeminutagens.model.MinutagensRecebidas.aplicar(seriesListState, r, concluirSeCompleto = true)
         if (aplicado == null) {
             Toast.makeText(context, "Não deu para salvar: confira se a série e o episódio estão no app.", Toast.LENGTH_LONG).show()
             return
@@ -1000,7 +1001,6 @@ fun BancoDeMinutagensApp(
         if (chaveIntroDb.isNotBlank()) {
             enviarAoIntroDb(destino.serie.id, destino.temporada.id, setOf(destino.episodio.id), comPopup = false)
         }
-        Toast.makeText(context, "Minutagens salvas em ${destino.serie.titulo} T${r.temporada}E${r.episodio}", Toast.LENGTH_SHORT).show()
     }
     LaunchedEffect(seriesListState.isNotEmpty()) {
         if (seriesListState.isNotEmpty()) buscarPendentesPlayer(forcar = true)
@@ -1571,6 +1571,11 @@ fun BancoDeMinutagensApp(
         atualizarESalvarSeries(novasSeries)
     }
 
+    // Episódios (ids) com sugestão da TV esperando: reloginho na temporada e cartão no episódio
+    val idsComSugestaoTv = remember(pendentesPlayer, seriesListState) {
+        com.kalidorabr.bancodeminutagens.model.MinutagensRecebidas.episodiosComSugestao(seriesListState, pendentesPlayer)
+    }
+
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = DarkBackground
@@ -1610,8 +1615,12 @@ fun BancoDeMinutagensApp(
                 val hasAnterior = currentIndex > 0
                 val hasProximo = currentIndex >= 0 && currentIndex < episodiosOrdenados.size - 1
                 val faltaMinutar = { ep: EpisodioItem -> ep.minutagens.count { it.estado != EstadoMinutagem.PENDENTE } < 3 }
-                // O que ainda falta: primeiro depois deste episódio, senão os que ficaram para trás
-                val proximoPendente = episodiosOrdenados.drop(currentIndex + 1).firstOrNull(faltaMinutar)
+                // O que ainda falta: primeiro o próximo com sugestão da TV esperando; depois o que
+                // falta minutar depois deste episódio, senão os que ficaram para trás
+                val temSugestaoTv = { ep: EpisodioItem -> ep.id != activeEpisodio.id && ep.id in idsComSugestaoTv }
+                val proximoPendente = episodiosOrdenados.drop(currentIndex + 1).firstOrNull(temSugestaoTv)
+                    ?: episodiosOrdenados.take(currentIndex.coerceAtLeast(0)).firstOrNull(temSugestaoTv)
+                    ?: episodiosOrdenados.drop(currentIndex + 1).firstOrNull(faltaMinutar)
                     ?: episodiosOrdenados.take(currentIndex.coerceAtLeast(0)).firstOrNull(faltaMinutar)
                 val proximaTemporada = activeSerie.temporadas.getOrNull(activeSerie.temporadas.indexOf(activeTemporada) + 1)
                 val episodioAnterior = episodiosOrdenados.getOrNull(currentIndex - 1)
@@ -1790,6 +1799,23 @@ fun BancoDeMinutagensApp(
                         }
                     },
                     esperandoConcluir = esperandoConcluir,
+                    sugestoesTv = remember(pendentesPlayer, activeSerie, activeEpisodio) {
+                        com.kalidorabr.bancodeminutagens.model.MinutagensRecebidas.doEpisodio(seriesParaTela, pendentesPlayer, activeEpisodio.id).map { r ->
+                            val secoes = com.kalidorabr.bancodeminutagens.model.MinutagensRecebidas.secoes(r, activeSerie)
+                            com.kalidorabr.bancodeminutagens.ui.temas.SugestaoTvUi(
+                                chave = r.chave,
+                                quando = com.kalidorabr.bancodeminutagens.model.MinutagensRecebidas.quando(r),
+                                origem = r.origem,
+                                secoes = secoes,
+                                aviso = com.kalidorabr.bancodeminutagens.ui.temas.avisoSugestaoTv(secoes, serieNoApp = true),
+                                podeUsar = secoes.any { it.completa },
+                                trocaDados = com.kalidorabr.bancodeminutagens.model.MinutagensRecebidas.trocaOQueJaTem(activeEpisodio, secoes)
+                            )
+                        }
+                    },
+                    onUsarTv = { chave -> pendentesPlayer.firstOrNull { it.chave == chave }?.let { confirmarPendentePlayer(it) } },
+                    onEditarTv = { chave -> pendentesPlayer.firstOrNull { it.chave == chave }?.let { editarPendentePlayer(it) } },
+                    onDescartarTv = { chave -> pendentesPlayer.firstOrNull { it.chave == chave }?.let { tirarPendentePlayer(it) } },
                     duracaoTipicaEditando = selectedSecaoTipo?.let { tipo ->
                         com.kalidorabr.bancodeminutagens.model.AvisoTempo.duracaoTipica(activeSerie, tipo, activeEpisodio.id)
                     }
@@ -1831,6 +1857,7 @@ fun BancoDeMinutagensApp(
                     onTrocarTemporada = { passo ->
                         activeSerie.temporadas.getOrNull(activeSerie.temporadas.indexOf(activeTemporada) + passo)?.let { selectedTemporadaId = it.id }
                     },
+                    comSugestaoTv = idsComSugestaoTv,
                     onConferirIntroDb = {
                         avisoIntroDb = Triple("Conferindo no IntroDB…", activeSerie.titulo, TipoAvisoTemaA.ATENCAO)
                         val titulo = activeSerie.titulo
@@ -1858,10 +1885,21 @@ fun BancoDeMinutagensApp(
             } else if (selectedSerieId != null && activeSerie != null) {
                 TelaSerie(
                     serie = activeSerie,
-                    pendentesLegacy = pendentesPlayer.filter {
-                        com.kalidorabr.bancodeminutagens.model.MinutagensRecebidas.serieDe(seriesListState, it)?.id == activeSerie.id
+                    episodiosComSugestaoTv = remember(pendentesPlayer, activeSerie) {
+                        pendentesPlayer.filter { com.kalidorabr.bancodeminutagens.model.MinutagensRecebidas.serieDe(seriesParaTela, it)?.id == activeSerie.id }
+                            .distinctBy { it.temporada to it.episodio }.size
                     },
-                    onAbrirPendenteLegacy = { pendenteAberto = it },
+                    onAbrirSugestaoTv = {
+                        // Abre o primeiro episódio com sugestão; se o episódio nem está no app, mostra o aviso
+                        val daSerie = pendentesPlayer
+                            .filter { com.kalidorabr.bancodeminutagens.model.MinutagensRecebidas.serieDe(seriesParaTela, it)?.id == activeSerie.id }
+                            .sortedWith(compareBy({ it.temporada }, { it.episodio }))
+                        val destino = daSerie.firstNotNullOfOrNull { com.kalidorabr.bancodeminutagens.model.MinutagensRecebidas.localizar(seriesParaTela, it) }
+                        if (destino != null) {
+                            selectedTemporadaId = destino.temporada.id
+                            selectedEpisodioId = destino.episodio.id
+                        } else pendenteAberto = daSerie.firstOrNull()
+                    },
                     onBackClick = {
                         selectedSerieId = null
                     },

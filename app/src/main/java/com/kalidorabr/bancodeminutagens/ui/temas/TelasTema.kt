@@ -319,12 +319,17 @@ fun TelaEpisodio(
     esperandoConcluir: Boolean = false,
     onVoltarTemporada: () -> Unit = onBackClick,
     onUsarIntroDb: () -> Unit = {},
-    duracaoEpisodioMin: Int = 0
+    duracaoEpisodioMin: Int = 0,
+    /** Sugestões que vieram da TV para este episódio (empilhadas, a mais antiga em cima). */
+    sugestoesTv: List<com.kalidorabr.bancodeminutagens.ui.temas.SugestaoTvUi> = emptyList(),
+    onUsarTv: (String) -> Unit = {},
+    onEditarTv: (String) -> Unit = {},
+    onDescartarTv: (String) -> Unit = {}
 ) {
     when (LocalModoVisual.current) {
         // Os temas B, C e D usam as telas do A até ganharem o próprio desenho.
         // Para trocar: acrescente aqui, por exemplo, VisualMode.TEMA_B -> EpisodioDetailTemaBScreen(...)
-        else -> EpisodioDetailTemaAScreen(nomeSerie = nomeSerie, temporadaLabel = temporadaLabel, numeroEpisodio = numeroEpisodio, tituloEpisodio = tituloEpisodio, dataExibicao = dataExibicao, statusEpisodioLabel = statusEpisodioLabel, minutagens = minutagens, isAnteriorEnabled = isAnteriorEnabled, isProximoEnabled = isProximoEnabled, isCopyEnabled = isCopyEnabled, copySourceLabel = copySourceLabel, onBackClick = onBackClick, onCopyClick = onCopyClick, onSecaoClick = onSecaoClick, onAnteriorClick = { com.kalidorabr.bancodeminutagens.ui.temab.DirecaoEpisodioB.anterior = true; onAnteriorClick() }, onProximoClick = { com.kalidorabr.bancodeminutagens.ui.temab.DirecaoEpisodioB.anterior = false; onProximoClick() }, secaoEditando = secaoEditando, duracaoFixaEditando = duracaoFixaEditando, onSaveSecao = onSaveSecao, onDismissEdit = onDismissEdit, minutagensAnterior = minutagensAnterior, rotuloAnterior = rotuloAnterior, rotuloProximo = rotuloProximo, duracaoTipicaEditando = duracaoTipicaEditando, onConcluirClick = onConcluirClick, introDbResumo = introDbResumo, statusPlanilha = statusPlanilha, statusIntroDb = statusIntroDb, onTocarPlanilha = onTocarPlanilha, onTocarIntroDb = onTocarIntroDb, temporadaCompleta = temporadaCompleta, rotuloProximaTemporada = rotuloProximaTemporada, onProximaTemporada = onProximaTemporada, onIrProximoPendente = onIrProximoPendente, esperandoConcluir = esperandoConcluir, onVoltarTemporada = onVoltarTemporada, onUsarIntroDb = onUsarIntroDb, duracaoEpisodioMin = duracaoEpisodioMin)
+        else -> EpisodioDetailTemaAScreen(nomeSerie = nomeSerie, temporadaLabel = temporadaLabel, numeroEpisodio = numeroEpisodio, tituloEpisodio = tituloEpisodio, dataExibicao = dataExibicao, statusEpisodioLabel = statusEpisodioLabel, minutagens = minutagens, isAnteriorEnabled = isAnteriorEnabled, isProximoEnabled = isProximoEnabled, isCopyEnabled = isCopyEnabled, copySourceLabel = copySourceLabel, onBackClick = onBackClick, onCopyClick = onCopyClick, onSecaoClick = onSecaoClick, onAnteriorClick = { com.kalidorabr.bancodeminutagens.ui.temab.DirecaoEpisodioB.anterior = true; onAnteriorClick() }, onProximoClick = { com.kalidorabr.bancodeminutagens.ui.temab.DirecaoEpisodioB.anterior = false; onProximoClick() }, secaoEditando = secaoEditando, duracaoFixaEditando = duracaoFixaEditando, onSaveSecao = onSaveSecao, onDismissEdit = onDismissEdit, minutagensAnterior = minutagensAnterior, rotuloAnterior = rotuloAnterior, rotuloProximo = rotuloProximo, duracaoTipicaEditando = duracaoTipicaEditando, onConcluirClick = onConcluirClick, introDbResumo = introDbResumo, statusPlanilha = statusPlanilha, statusIntroDb = statusIntroDb, onTocarPlanilha = onTocarPlanilha, onTocarIntroDb = onTocarIntroDb, temporadaCompleta = temporadaCompleta, rotuloProximaTemporada = rotuloProximaTemporada, onProximaTemporada = onProximaTemporada, onIrProximoPendente = onIrProximoPendente, esperandoConcluir = esperandoConcluir, onVoltarTemporada = onVoltarTemporada, onUsarIntroDb = onUsarIntroDb, duracaoEpisodioMin = duracaoEpisodioMin, sugestoesTv = sugestoesTv, onUsarTv = onUsarTv, onEditarTv = onEditarTv, onDescartarTv = onDescartarTv)
     }
 }
 
@@ -477,11 +482,12 @@ fun TelaSerie(
     onContinueClick: (DestinoEpisodio) -> Unit = {},
     onSyncTmdbClick: () -> Unit = {},
     isSyncingTmdb: Boolean = false,
-    pendentesLegacy: List<com.kalidorabr.bancodeminutagens.model.MinutagemRecebida> = emptyList(),
-    onAbrirPendenteLegacy: (com.kalidorabr.bancodeminutagens.model.MinutagemRecebida) -> Unit = {}
+    /** Quantos episódios desta série têm sugestão da TV esperando. */
+    episodiosComSugestaoTv: Int = 0,
+    onAbrirSugestaoTv: () -> Unit = {}
 ) {
-  // As minutagens que chegaram do Legacy (TV) para ESTA série ficam num cartão por cima
-  // da página, em qualquer visual: cada episódio abre o "está certo?".
+  // Quando chegam sugestões da TV para ESTA série, uma linha por cima da página avisa
+  // quantos episódios têm; tocar abre o primeiro (a sugestão fica dentro do episódio).
   Box(Modifier.fillMaxSize()) {
     when (LocalModoVisual.current) {
         // Os temas B, C e D usam as telas do A até ganharem o próprio desenho.
@@ -490,7 +496,7 @@ fun TelaSerie(
         else -> SerieDetailTemaAScreen(serie = serie, onBackClick = onBackClick, onShareClick = onShareClick, onStatusClick = onStatusClick, onIdentificadoresClick = onIdentificadoresClick, onMinutagemFixaClick = onMinutagemFixaClick, onMoverParaLixeiraClick = onMoverParaLixeiraClick, onTemporadaClick = onTemporadaClick, onSaveStatus = onSaveStatus, onSaveIdentificadores = onSaveIdentificadores, onSaveMinutagemFixa = onSaveMinutagemFixa, onContinueClick = onContinueClick, onSyncTmdbClick = onSyncTmdbClick, isSyncingTmdb = isSyncingTmdb)
     }
     CartaoPendentesLegacy(
-        pendentesLegacy, onAbrirPendenteLegacy, Modifier.align(Alignment.BottomCenter),
+        episodiosComSugestaoTv, onAbrirSugestaoTv, Modifier.align(Alignment.BottomCenter),
         acimaDoBotao = remember(serie) { com.kalidorabr.bancodeminutagens.model.SerieProgressoUtils.encontrarProximoEpisodio(serie) != null }
     )
   }
@@ -582,13 +588,14 @@ fun TelaTemporada(
     conferirAoAbrir: () -> Unit = {},
     temporadaAnterior: String? = null,
     temporadaProxima: String? = null,
-    onTrocarTemporada: (Int) -> Unit = {}
+    onTrocarTemporada: (Int) -> Unit = {},
+    comSugestaoTv: Set<String> = emptySet()
 ) {
     // nome da temporada como chave: ao trocar pelas setas, confere a nova também
     LaunchedEffect(nomeTemporada) { conferirAoAbrir() }
     when (LocalModoVisual.current) {
         // Os temas B, C e D usam as telas do A até ganharem o próprio desenho.
         // Para trocar: acrescente aqui, por exemplo, VisualMode.TEMA_B -> TemporadaDetailTemaBScreen(...)
-        else -> TemporadaDetailTemaAScreen(nomeSerie = nomeSerie, nomeTemporada = nomeTemporada, episodios = episodios, onBackClick = onBackClick, onExportJsonClick = onExportJsonClick, onBatchFillConfirmed = onBatchFillConfirmed, onEpisodioClick = onEpisodioClick, onLimparEpisodiosConfirmed = onLimparEpisodiosConfirmed, temChaveIntroDb = temChaveIntroDb, onEnviarIntroDbConfirmed = onEnviarIntroDbConfirmed, noIntroDb = noIntroDb, emRevisaoIntroDb = emRevisaoIntroDb, enviandoIntroDb = enviandoIntroDb, onConferirIntroDb = onConferirIntroDb, temporadaAnterior = temporadaAnterior, temporadaProxima = temporadaProxima, onTrocarTemporada = onTrocarTemporada)
+        else -> TemporadaDetailTemaAScreen(nomeSerie = nomeSerie, nomeTemporada = nomeTemporada, episodios = episodios, onBackClick = onBackClick, onExportJsonClick = onExportJsonClick, onBatchFillConfirmed = onBatchFillConfirmed, onEpisodioClick = onEpisodioClick, onLimparEpisodiosConfirmed = onLimparEpisodiosConfirmed, temChaveIntroDb = temChaveIntroDb, onEnviarIntroDbConfirmed = onEnviarIntroDbConfirmed, noIntroDb = noIntroDb, emRevisaoIntroDb = emRevisaoIntroDb, enviandoIntroDb = enviandoIntroDb, onConferirIntroDb = onConferirIntroDb, temporadaAnterior = temporadaAnterior, temporadaProxima = temporadaProxima, onTrocarTemporada = onTrocarTemporada, comSugestaoTv = comSugestaoTv)
     }
 }

@@ -1145,8 +1145,11 @@ function receberDoPlayer_(p) {
   if ((!tmdbId && !imdb) || episodio <= 0) {
     return { success: false, error: "Episódio sem identificação (tmdb ou imdb, temporada e episódio)." };
   }
+  // Cada envio da TV fica guardado separado (a abertura num dia, o encerramento no outro):
+  // o app mostra os do mesmo episódio empilhados. O episódio é a parte antes do "#".
+  var episodioChave = (tmdbId || imdb) + ":" + temporada + ":" + episodio;
   var item = {
-    chave: (tmdbId || imdb) + ":" + temporada + ":" + episodio,
+    chave: episodioChave + "#" + new Date().getTime(),
     tmdbId: tmdbId,
     imdb: imdb,
     serie: String(p.serie || "").slice(0, 160),
@@ -1162,7 +1165,12 @@ function receberDoPlayer_(p) {
   var trava = LockService.getScriptLock();
   if (!trava.tryLock(10000)) return { success: false, error: "Planilha ocupada, tente de novo." };
   try {
-    var lista = lerPendentes_().filter(function (x) { return x.chave !== item.chave; });
+    // Envio repetido com os mesmos tempos não vira outra sugestão: troca a antiga
+    var tempos = JSON.stringify([item.abertura, item.recap, item.encerramento]);
+    var lista = lerPendentes_().filter(function (x) {
+      var mesmoEpisodio = String(x.chave).split("#")[0] === episodioChave;
+      return !(mesmoEpisodio && JSON.stringify([x.abertura, x.recap, x.encerramento]) === tempos);
+    });
     lista.push(item);
     while (lista.length > PENDENTES_MAX) lista.shift();
     gravarPendentes_(lista);

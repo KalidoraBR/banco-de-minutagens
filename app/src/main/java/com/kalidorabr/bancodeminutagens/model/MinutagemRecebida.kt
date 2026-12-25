@@ -26,7 +26,9 @@ data class MinutagemRecebida(
     val encerramento: TrechoRecebido,
     /** Duração do episódio na TV, em segundos (null = desconhecida). */
     val duracao: Int? = null,
-    val origem: String = "Legacy"
+    val origem: String = "Legacy",
+    /** Quando chegou na planilha (ISO, UTC); vazio nas mais antigas. */
+    val recebidoEm: String = ""
 ) {
     fun trecho(tipo: TipoMinutagem): TrechoRecebido = when (tipo) {
         TipoMinutagem.ABERTURA -> abertura
@@ -58,6 +60,38 @@ object MinutagensRecebidas {
         return ativas.firstOrNull { r.tmdbId.isNotBlank() && it.id.trim() == r.tmdbId.trim() }
             ?: ativas.firstOrNull { r.imdb.isNotBlank() && it.imdbId.equals(r.imdb, ignoreCase = true) }
     }
+
+    /**
+     * As sugestões da TV para um episódio do app, da mais antiga para a mais nova
+     * (a TV pode mandar a abertura num envio e o encerramento em outro).
+     */
+    fun doEpisodio(series: List<SerieItem>, pendentes: List<MinutagemRecebida>, episodioId: String): List<MinutagemRecebida> =
+        pendentes.filter { localizar(series, it)?.episodio?.id == episodioId }.sortedBy { it.recebidoEm }
+
+    /** Os episódios (ids) que têm sugestão da TV esperando. */
+    fun episodiosComSugestao(series: List<SerieItem>, pendentes: List<MinutagemRecebida>): Set<String> =
+        pendentes.mapNotNull { localizar(series, it)?.episodio?.id }.toSet()
+
+    /** "22/12 às 22:14" no horário do celular; vazio quando a data não veio. */
+    fun quando(r: MinutagemRecebida): String {
+        if (r.recebidoEm.isBlank()) return ""
+        return runCatching {
+            val instante = java.time.Instant.parse(r.recebidoEm)
+            java.time.format.DateTimeFormatter.ofPattern("dd/MM 'às' HH:mm")
+                .withZone(java.time.ZoneId.systemDefault()).format(instante)
+        }.getOrDefault("")
+    }
+
+    /** Usar a sugestão vai trocar uma seção que o episódio já tem, com outro tempo. */
+    fun trocaOQueJaTem(episodio: EpisodioItem, secoes: List<SecaoRecebida>): Boolean =
+        secoes.filter { it.completa }.any { nova ->
+            val atual = episodio.minutagens.firstOrNull { it.tipo == nova.tipo } ?: return@any false
+            when (atual.estado) {
+                EstadoMinutagem.PENDENTE -> false
+                EstadoMinutagem.NAO_POSSUI -> !nova.naoPossui
+                else -> nova.naoPossui || atual.tempoInicio != nova.inicio || atual.tempoFim != nova.fim
+            }
+        }
 
     /** Quantas minutagens do player esperam em cada série (id da série -> quantidade). */
     fun contagemPorSerie(series: List<SerieItem>, pendentes: List<MinutagemRecebida>): Map<String, Int> =
@@ -119,7 +153,11 @@ object MinutagensRecebidas {
      * ficam como estavam. null = a série, a temporada ou o episódio não está no app, ou nada
      * chegou completo.
      */
-    fun aplicar(series: List<SerieItem>, r: MinutagemRecebida, agora: Long = System.currentTimeMillis()): Pair<List<SerieItem>, DestinoRecebido>? {
+    fun aplicar(
+        series: List<SerieItem>, r: MinutagemRecebida, agora: Long = System.currentTimeMillis(),
+        /** Confirmado pelo usuário: se o episódio ficar com as 3 seções, já conta como concluído. */
+        concluirSeCompleto: Boolean = false
+    ): Pair<List<SerieItem>, DestinoRecebido>? {
         val destino = localizar(series, r) ?: return null
         val completas = secoes(r, destino.serie).filter { it.completa }
         if (completas.isEmpty()) return null
@@ -130,11 +168,13 @@ object MinutagensRecebidas {
                     lastUpdatedAt = agora,
                     temporadas = serie.temporadas.map { temp ->
                         if (temp.id != destino.temporada.id) temp else temp.copy(episodios = temp.episodios.map { ep ->
-                            if (ep.id != destino.episodio.id) ep else ep.copy(
-                                minutagens = mesclar(ep.minutagens, completas),
-                                // como uma edição no app: só o Concluir finaliza o episódio
-                                aguardandoConcluir = true
-                            )
+                            if (ep.id != destino.episodio.id) ep else {
+                                val minutagens = mesclar(ep.minutagens, completas)
+                                val completo = minutagens.all { it.estado != EstadoMinutagem.PENDENTE }
+                                // como uma edição no app: só o Concluir finaliza o episódio,
+                                // a não ser que ele tenha confirmado e o episódio ficou completo
+                                ep.copy(minutagens = minutagens, aguardandoConcluir = !(concluirSeCompleto && completo))
+                            }
                         })
                     }
                 )

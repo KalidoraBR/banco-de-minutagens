@@ -2,6 +2,7 @@ package com.kalidorabr.bancodeminutagens.ui.temaa
 
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.ui.text.style.TextOverflow
@@ -94,6 +95,8 @@ fun TemporadaDetailTemaAScreen(
     onEnviarIntroDbConfirmed: (Set<String>) -> Unit = {},
     noIntroDb: Set<String> = emptySet(),
     emRevisaoIntroDb: Set<String> = emptySet(),
+    /** Episódios com sugestão da TV esperando: ganham um reloginho azul. */
+    comSugestaoTv: Set<String> = emptySet(),
     enviandoIntroDb: Set<String> = emptySet(),
     onConferirIntroDb: () -> Unit = {},
     temporadaAnterior: String? = null,
@@ -354,7 +357,7 @@ fun TemporadaDetailTemaAScreen(
                     val sel = ep.id in selecionados
                     // Tema B: os episódios "caem" em sequência quando a temporada abre
                     val entrada = if ((TemaVisual.b || TemaVisual.d) && i < 42) Modifier.entradaB(120 + i * (if (TemaVisual.d) 28 else 18), 14.dp, quique = true) else Modifier
-                    CelulaEpisodioTemaA(ep, selecionando, sel, Modifier.animateItem().then(entrada), noSite = ep.id in noIntroDb, emRevisao = ep.id in emRevisaoIntroDb, enviando = ep.id in enviandoIntroDb, proximo = ep.id == proximoId) {
+                    CelulaEpisodioTemaA(ep, selecionando, sel, Modifier.animateItem().then(entrada), noSite = ep.id in noIntroDb, emRevisao = ep.id in emRevisaoIntroDb, enviando = ep.id in enviandoIntroDb, proximo = ep.id == proximoId, sugestaoTv = ep.id in comSugestaoTv) {
                         if (selecionando) {
                             selecionados = if (sel) selecionados - ep.id else selecionados + ep.id
                         } else onEpisodioClick(ep)
@@ -529,7 +532,7 @@ private fun LegendaTemaA(texto: String, cor: Color?) {
 }
 
 @Composable
-private fun CelulaEpisodioTemaA(ep: EpisodioItem, selecionando: Boolean, selecionado: Boolean, modifier: Modifier, noSite: Boolean = false, emRevisao: Boolean = false, enviando: Boolean = false, proximo: Boolean = false, onClick: () -> Unit) {
+private fun CelulaEpisodioTemaA(ep: EpisodioItem, selecionando: Boolean, selecionado: Boolean, modifier: Modifier, noSite: Boolean = false, emRevisao: Boolean = false, enviando: Boolean = false, proximo: Boolean = false, sugestaoTv: Boolean = false, onClick: () -> Unit) {
     val accent = MaterialTheme.colorScheme.primary
     val shape = if (TemaVisual.d) CircleShape else RoundedCornerShape(16.dp)
     val vidro = TemaVisual.modo == 0
@@ -569,6 +572,20 @@ private fun CelulaEpisodioTemaA(ep: EpisodioItem, selecionando: Boolean, selecio
                 }
                 else if (emRevisao) NuvemRevisaoTemaA(Modifier.size(16.dp))
                 else if (noSite) Icon(Icons.Outlined.CloudDone, "Já no IntroDB", tint = fg.copy(alpha = 0.85f), modifier = Modifier.size(15.dp))
+            }
+        }
+        if (sugestaoTv && !selecionado) {
+            // Veio sugestão da TV para este episódio
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(if (TemaVisual.d) 6.dp else 4.dp)
+                    .size(16.dp)
+                    .clip(CircleShape)
+                    .background(com.kalidorabr.bancodeminutagens.ui.temas.CorLegacy),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Outlined.Timer, "Sugestão da TV", tint = Color.White, modifier = Modifier.size(11.dp))
             }
         }
         if (selecionado) {

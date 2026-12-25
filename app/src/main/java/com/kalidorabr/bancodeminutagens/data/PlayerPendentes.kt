@@ -84,7 +84,8 @@ object PlayerPendentes {
             recap = trecho(json, "recap"),
             encerramento = trecho(json, "encerramento"),
             duracao = segundos(json, "duracao"),
-            origem = json.optString("origem", "Legacy").ifBlank { "Legacy" }
+            origem = json.optString("origem", "Legacy").ifBlank { "Legacy" },
+            recebidoEm = json.optString("recebidoEm", "")
         )
     }
 }

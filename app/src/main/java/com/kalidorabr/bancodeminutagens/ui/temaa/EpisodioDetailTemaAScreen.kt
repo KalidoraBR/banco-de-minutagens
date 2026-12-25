@@ -119,7 +119,12 @@ fun EpisodioDetailTemaAScreen(
     esperandoConcluir: Boolean = false,
     onVoltarTemporada: () -> Unit = onBackClick,
     onUsarIntroDb: () -> Unit = {},
-    duracaoEpisodioMin: Int = 0
+    duracaoEpisodioMin: Int = 0,
+    /** Sugestões que vieram da TV para este episódio (empilhadas, a mais antiga em cima). */
+    sugestoesTv: List<com.kalidorabr.bancodeminutagens.ui.temas.SugestaoTvUi> = emptyList(),
+    onUsarTv: (String) -> Unit = {},
+    onEditarTv: (String) -> Unit = {},
+    onDescartarTv: (String) -> Unit = {}
 ) {
     val tNum = SerieProgressoUtils.numeroTemporada(temporadaLabel) ?: 1
     val rotulo = "T${tNum.toString().padStart(2, '0')} · E${numeroEpisodio.toString().padStart(2, '0')}"
@@ -238,8 +243,12 @@ fun EpisodioDetailTemaAScreen(
                 }
             }
 
+            // O que veio da TV para este episódio, logo abaixo das seções
+            com.kalidorabr.bancodeminutagens.ui.temas.CartaoSugestaoTvEpisodio(sugestoesTv, onUsarTv, onEditarTv, onDescartarTv)
+
             // Episódio ainda vazio: atalho para copiar as 3 seções do anterior de uma vez
-            val nadaMarcado = secoes.all { it.estado == EstadoMinutagem.PENDENTE && it.tempoInicio.isBlank() && it.tempoFim.isBlank() }
+            // (com sugestão da TV esperando, ela é o atalho)
+            val nadaMarcado = sugestoesTv.isEmpty() && secoes.all { it.estado == EstadoMinutagem.PENDENTE && it.tempoInicio.isBlank() && it.tempoFim.isBlank() }
             val anteriorTemDados = minutagensAnterior.any { it.estado != EstadoMinutagem.PENDENTE }
             if (nadaMarcado && isCopyEnabled && anteriorTemDados && rotuloAnterior.isNotBlank()) {
                 val forma = RoundedCornerShape(16.dp)

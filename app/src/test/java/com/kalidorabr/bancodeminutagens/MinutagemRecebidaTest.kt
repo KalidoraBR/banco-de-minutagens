@@ -111,4 +111,49 @@ class MinutagemRecebidaTest {
         val c = MinutagensRecebidas.contagemPorSerie(listOf(serie()), listOf(recebida(e = 1), recebida(e = 2), recebida(tmdb = "999")))
         assertEquals(mapOf("1396" to 2), c)
     }
+
+    @Test
+    fun variasSugestoesDoMesmoEpisodioFicamEmOrdemDeChegada() {
+        val series = listOf(serie())
+        val enc = recebida(en = TrechoRecebido(1290, 1380)).copy(chave = "1396:1:2#2", recebidoEm = "2026-12-22T22:30:00.000Z")
+        val ab = recebida(ab = TrechoRecebido(61, 151)).copy(chave = "1396:1:2#1", recebidoEm = "2026-12-22T22:14:00.000Z")
+        val outroEp = recebida(e = 1, ab = TrechoRecebido(61, 151)).copy(chave = "1396:1:1#1")
+        val doEp2 = MinutagensRecebidas.doEpisodio(series, listOf(enc, outroEp, ab), "s1e2")
+        assertEquals(listOf("1396:1:2#1", "1396:1:2#2"), doEp2.map { it.chave })
+        assertEquals(setOf("s1e1", "s1e2"), MinutagensRecebidas.episodiosComSugestao(series, listOf(enc, outroEp, ab)))
+    }
+
+    @Test
+    fun confirmarQueCompletaOEpisodioJaConclui() {
+        val r = recebida(
+            ab = TrechoRecebido(61, 151), en = TrechoRecebido(1290, 1380)
+        ).copy(recap = TrechoRecebido(naoPossui = true))
+        val (novas, _) = MinutagensRecebidas.aplicar(listOf(serie()), r, agora = 1L, concluirSeCompleto = true)!!
+        assertFalse(novas[0].temporadas[0].episodios[1].aguardandoConcluir)
+        // Só uma parte: continua esperando o Concluir
+        val (parcial, _) = MinutagensRecebidas.aplicar(listOf(serie()), recebida(ab = TrechoRecebido(61, 151)), agora = 1L, concluirSeCompleto = true)!!
+        assertTrue(parcial[0].temporadas[0].episodios[1].aguardandoConcluir)
+    }
+
+    @Test
+    fun avisaQuandoATVTrocaTempoJaMarcado() {
+        val r = recebida(ab = TrechoRecebido(61, 151))
+        val secoes = MinutagensRecebidas.secoes(r, serie())
+        assertFalse(MinutagensRecebidas.trocaOQueJaTem(ep(2), secoes))
+        val marcado = ep(2).copy(minutagens = TipoMinutagem.values().map {
+            if (it == TipoMinutagem.ABERTURA) MinutagemSecao(tipo = it, estado = EstadoMinutagem.PREENCHIDO, tempoInicio = "01:00", tempoFim = "02:30")
+            else MinutagemSecao(tipo = it)
+        })
+        assertTrue(MinutagensRecebidas.trocaOQueJaTem(marcado, secoes))
+        val igual = marcado.copy(minutagens = marcado.minutagens.map {
+            if (it.tipo == TipoMinutagem.ABERTURA) it.copy(tempoInicio = "01:01", tempoFim = "02:31") else it
+        })
+        assertFalse(MinutagensRecebidas.trocaOQueJaTem(igual, secoes))
+    }
+
+    @Test
+    fun dataDeChegadaVazia() {
+        assertEquals("", MinutagensRecebidas.quando(recebida()))
+        assertTrue(MinutagensRecebidas.quando(recebida().copy(recebidoEm = "2026-12-22T22:14:00.000Z")).contains("às"))
+    }
 }
